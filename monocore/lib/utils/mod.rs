@@ -1,10 +1,9 @@
 //! Utility functions and types.
 
-mod conversion;
-mod env;
-mod file;
-mod oci;
-mod path;
+pub mod conversion;
+pub mod env;
+pub mod file;
+pub mod path;
 
 //--------------------------------------------------------------------------------------------------
 // Exports
@@ -13,5 +12,4 @@ mod path;
 pub use conversion::*;
 pub use env::*;
 pub use file::*;
-pub use oci::*;
 pub use path::*;

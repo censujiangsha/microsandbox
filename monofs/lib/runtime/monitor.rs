@@ -15,8 +15,8 @@ use crate::{management, FsResult};
 
 /// A process monitor for the NFS server
 pub struct NfsServerMonitor {
-    /// The database for tracking metrics and metadata.
-    database: Pool<Sqlite>,
+    /// The database for tracking filesystem metrics and metadata.
+    fs_db: Pool<Sqlite>,
 
     /// The supervisor PID
     supervisor_pid: u32,
@@ -28,21 +28,29 @@ pub struct NfsServerMonitor {
     nfsserver_log_path: Option<PathBuf>,
 }
 
+//--------------------------------------------------------------------------------------------------
+// Methods
+//--------------------------------------------------------------------------------------------------
+
 impl NfsServerMonitor {
     /// Create a new NFS server monitor
     pub async fn new(
-        database: impl AsRef<Path>,
+        fs_db_path: impl AsRef<Path>,
         supervisor_pid: u32,
         mount_dir: PathBuf,
     ) -> FsResult<Self> {
         Ok(Self {
-            database: management::get_fs_db_pool(database.as_ref()).await?,
+            fs_db: management::get_fs_db_pool(fs_db_path.as_ref()).await?,
             supervisor_pid,
             mount_dir,
             nfsserver_log_path: None,
         })
     }
 }
+
+//--------------------------------------------------------------------------------------------------
+// Trait Implementations
+//--------------------------------------------------------------------------------------------------
 
 #[async_trait]
 impl ProcessMonitor for NfsServerMonitor {
@@ -60,7 +68,7 @@ impl ProcessMonitor for NfsServerMonitor {
 
         self.nfsserver_log_path = Some(log_path);
 
-        // Insert filesystem entry into database
+        // Insert filesystem entry into fs_db
         sqlx::query(
             r#"
             INSERT INTO filesystems (mount_dir, supervisor_pid, nfsserver_pid)
@@ -70,7 +78,7 @@ impl ProcessMonitor for NfsServerMonitor {
         .bind(self.mount_dir.to_string_lossy().to_string())
         .bind(self.supervisor_pid)
         .bind(nfs_server_pid)
-        .execute(&self.database)
+        .execute(&self.fs_db)
         .await
         .map_err(MonoutilsError::custom)?;
 
@@ -111,7 +119,7 @@ impl ProcessMonitor for NfsServerMonitor {
     }
 
     async fn stop(&mut self) -> MonoutilsResult<()> {
-        // Remove filesystem entry from database
+        // Remove filesystem entry from fs_db
         sqlx::query(
             r#"
             DELETE FROM filesystems
@@ -120,7 +128,7 @@ impl ProcessMonitor for NfsServerMonitor {
         )
         .bind(self.mount_dir.to_string_lossy().to_string())
         .bind(self.supervisor_pid)
-        .execute(&self.database)
+        .execute(&self.fs_db)
         .await
         .map_err(MonoutilsError::custom)?;
 
@@ -130,6 +138,9 @@ impl ProcessMonitor for NfsServerMonitor {
                 tracing::warn!(error = %e, "Failed to delete nfs server log file");
             }
         }
+
+        // Reset the log path
+        self.nfsserver_log_path = None;
 
         Ok(())
     }

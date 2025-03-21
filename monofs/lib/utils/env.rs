@@ -5,4 +5,4 @@
 //--------------------------------------------------------------------------------------------------
 
 /// Environment variable for the mfsrun binary path
-pub const MFSRUN_BIN_PATH_ENV_VAR: &str = "MFSRUN_BIN_PATH";
+pub const MFSRUN_EXE_ENV_VAR: &str = "MFSRUN_EXE";
